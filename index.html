@@ -1,0 +1,369 @@
+<!DOCTYPE html>
+<html lang="en" class="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Daily Routine Tracker Pro</title>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        primary: {
+                            50: '#eff6ff',
+                            100: '#dbeafe',
+                            500: '#3b82f6',
+                            600: '#2563eb',
+                            700: '#1d4ed8',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    
+    <link rel="stylesheet" href="style.css">
+    
+    <!-- Firebase Modular SDK -->
+    <script type="module" src="firebase.js"></script>
+    <script type="module" src="script.js"></script>
+</head>
+<body class="bg-gray-50 dark:bg-gray-900 text-gray-800 dark:text-gray-100 transition-colors duration-300">
+    
+    <!-- Auth Container -->
+    <div id="auth-container" class="min-h-screen flex items-center justify-center p-4">
+        <div class="max-w-md w-full bg-white dark:bg-gray-800 rounded-2xl shadow-xl p-8 transform transition-all duration-500 hover:shadow-2xl">
+            <div class="text-center mb-8">
+                <div class="inline-flex items-center justify-center w-16 h-16 bg-primary-100 dark:bg-primary-900 rounded-full mb-4">
+                    <i data-lucide="calendar-check" class="w-8 h-8 text-primary-600 dark:text-primary-400"></i>
+                </div>
+                <h1 class="text-3xl font-bold text-gray-900 dark:text-white mb-2">Routine Tracker</h1>
+                <p class="text-gray-600 dark:text-gray-400">Build consistency, track progress</p>
+            </div>
+
+            <!-- Auth Forms -->
+            <div id="login-form" class="space-y-4">
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Email</label>
+                    <input type="email" id="login-email" class="w-full px-4 py-3 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:ring-2 focus:ring-primary-500 focus:border-transparent transition-all" placeholder="you@example.com">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Password</label>
+                    <input type="password" id="login-password" class="w-full px-4 py-3 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:ring-2 focus:ring-primary-500 focus:border-transparent transition-all" placeholder="••••••••">
+                </div>
+                <button id="btn-login" class="w-full bg-primary-600 hover:bg-primary-700 text-white font-semibold py-3 px-4 rounded-lg transition-all duration-200 transform hover:scale-[1.02] flex items-center justify-center gap-2">
+                    <i data-lucide="log-in" class="w-5 h-5"></i>
+                    Sign In
+                </button>
+                <p class="text-center text-sm text-gray-600 dark:text-gray-400">
+                    Don't have an account? 
+                    <button id="show-signup" class="text-primary-600 hover:text-primary-700 font-medium">Sign Up</button>
+                </p>
+            </div>
+
+            <div id="signup-form" class="space-y-4 hidden">
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Full Name</label>
+                    <input type="text" id="signup-name" class="w-full px-4 py-3 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:ring-2 focus:ring-primary-500 focus:border-transparent transition-all" placeholder="John Doe">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Email</label>
+                    <input type="email" id="signup-email" class="w-full px-4 py-3 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:ring-2 focus:ring-primary-500 focus:border-transparent transition-all" placeholder="you@example.com">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Password</label>
+                    <input type="password" id="signup-password" class="w-full px-4 py-3 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:ring-2 focus:ring-primary-500 focus:border-transparent transition-all" placeholder="••••••••">
+                </div>
+                <button id="btn-signup" class="w-full bg-green-600 hover:bg-green-700 text-white font-semibold py-3 px-4 rounded-lg transition-all duration-200 transform hover:scale-[1.02] flex items-center justify-center gap-2">
+                    <i data-lucide="user-plus" class="w-5 h-5"></i>
+                    Create Account
+                </button>
+                <p class="text-center text-sm text-gray-600 dark:text-gray-400">
+                    Already have an account? 
+                    <button id="show-login" class="text-primary-600 hover:text-primary-700 font-medium">Sign In</button>
+                </p>
+            </div>
+
+            <div id="auth-error" class="mt-4 p-3 bg-red-100 dark:bg-red-900 text-red-700 dark:text-red-300 rounded-lg text-sm hidden"></div>
+        </div>
+    </div>
+
+    <!-- Main App Container (Hidden until auth) -->
+    <div id="app-container" class="hidden min-h-screen">
+        <!-- Navigation Header -->
+        <nav class="bg-white dark:bg-gray-800 shadow-sm border-b border-gray-200 dark:border-gray-700 sticky top-0 z-50">
+            <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+                <div class="flex justify-between h-16 items-center">
+                    <div class="flex items-center gap-3">
+                        <div class="bg-primary-100 dark:bg-primary-900 p-2 rounded-lg">
+                            <i data-lucide="calendar-check" class="w-6 h-6 text-primary-600 dark:text-primary-400"></i>
+                        </div>
+                        <span class="font-bold text-xl text-gray-900 dark:text-white">Routine Tracker</span>
+                    </div>
+                    
+                    <div class="flex items-center gap-4">
+                        <!-- Streak Badge -->
+                        <div class="hidden sm:flex items-center gap-2 bg-orange-100 dark:bg-orange-900 px-3 py-1 rounded-full">
+                            <i data-lucide="flame" class="w-4 h-4 text-orange-600 dark:text-orange-400"></i>
+                            <span id="streak-count" class="text-sm font-semibold text-orange-700 dark:text-orange-300">0 day streak</span>
+                        </div>
+
+                        <!-- Theme Toggle -->
+                        <button id="theme-toggle" class="p-2 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors">
+                            <i data-lucide="sun" class="w-5 h-5 hidden dark:block text-yellow-400"></i>
+                            <i data-lucide="moon" class="w-5 h-5 block dark:hidden text-gray-600"></i>
+                        </button>
+
+                        <!-- User Menu -->
+                        <div class="flex items-center gap-3 pl-4 border-l border-gray-200 dark:border-gray-700">
+                            <span id="user-name" class="text-sm font-medium text-gray-700 dark:text-gray-300 hidden sm:block"></span>
+                            <button id="btn-logout" class="p-2 text-red-600 hover:bg-red-50 dark:hover:bg-red-900/30 rounded-lg transition-colors">
+                                <i data-lucide="log-out" class="w-5 h-5"></i>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </nav>
+
+        <!-- Sidebar & Main Content -->
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+            <div class="flex flex-col lg:flex-row gap-8">
+                
+                <!-- Sidebar Navigation -->
+                <aside class="lg:w-64 flex-shrink-0">
+                    <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 p-2 space-y-1 sticky top-24">
+                        <button onclick="app.switchView('dashboard')" id="nav-dashboard" class="w-full flex items-center gap-3 px-4 py-3 rounded-lg text-sm font-medium transition-all bg-primary-50 dark:bg-primary-900/30 text-primary-700 dark:text-primary-400">
+                            <i data-lucide="layout-dashboard" class="w-5 h-5"></i>
+                            Dashboard
+                        </button>
+                        <button onclick="app.switchView('routine')" id="nav-routine" class="w-full flex items-center gap-3 px-4 py-3 rounded-lg text-sm font-medium text-gray-600 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-700/50 transition-all">
+                            <i data-lucide="list-todo" class="w-5 h-5"></i>
+                            My Routine
+                        </button>
+                        <button onclick="app.switchView('analytics')" id="nav-analytics" class="w-full flex items-center gap-3 px-4 py-3 rounded-lg text-sm font-medium text-gray-600 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-700/50 transition-all">
+                            <i data-lucide="bar-chart-3" class="w-5 h-5"></i>
+                            Analytics
+                        </button>
+                    </div>
+
+                    <!-- Motivational Card -->
+                    <div id="motivation-card" class="mt-6 bg-gradient-to-br from-primary-500 to-primary-700 rounded-xl p-6 text-white shadow-lg hidden lg:block">
+                        <i data-lucide="quote" class="w-8 h-8 opacity-50 mb-2"></i>
+                        <p id="motivation-text" class="text-sm font-medium leading-relaxed">Start your day with intention. Every small step counts!</p>
+                    </div>
+                </aside>
+
+                <!-- Main Content Area -->
+                <main class="flex-1 min-w-0">
+                    
+                    <!-- DASHBOARD VIEW -->
+                    <div id="view-dashboard" class="space-y-6">
+                        <!-- Date Header -->
+                        <div class="flex items-center justify-between">
+                            <div>
+                                <h2 class="text-2xl font-bold text-gray-900 dark:text-white">Today's Progress</h2>
+                                <p id="current-date" class="text-gray-500 dark:text-gray-400 mt-1"></p>
+                            </div>
+                            <button onclick="app.openTaskModal()" class="bg-primary-600 hover:bg-primary-700 text-white px-4 py-2 rounded-lg flex items-center gap-2 transition-all shadow-sm hover:shadow-md">
+                                <i data-lucide="plus" class="w-5 h-5"></i>
+                                Add Task
+                            </button>
+                        </div>
+
+                        <!-- Progress Section -->
+                        <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                            <!-- Circular Progress -->
+                            <div class="md:col-span-1 bg-white dark:bg-gray-800 rounded-xl p-6 shadow-sm border border-gray-200 dark:border-gray-700 flex flex-col items-center justify-center">
+                                <div class="relative w-40 h-40">
+                                    <svg class="w-full h-full transform -rotate-90">
+                                        <circle cx="80" cy="80" r="70" stroke="currentColor" stroke-width="12" fill="transparent" class="text-gray-200 dark:text-gray-700" />
+                                        <circle id="progress-circle" cx="80" cy="80" r="70" stroke="currentColor" stroke-width="12" fill="transparent" stroke-dasharray="440" stroke-dashoffset="440" stroke-linecap="round" class="text-primary-500 transition-all duration-1000 ease-out" />
+                                    </svg>
+                                    <div class="absolute inset-0 flex items-center justify-center flex-col">
+                                        <span id="progress-percentage" class="text-3xl font-bold text-gray-900 dark:text-white">0%</span>
+                                        <span class="text-xs text-gray-500 dark:text-gray-400 mt-1">Completed</span>
+                                    </div>
+                                </div>
+                                <p id="progress-message" class="mt-4 text-sm text-center font-medium text-gray-600 dark:text-gray-400">Let's get started!</p>
+                            </div>
+
+                            <!-- Today's Stats -->
+                            <div class="md:col-span-2 bg-white dark:bg-gray-800 rounded-xl p-6 shadow-sm border border-gray-200 dark:border-gray-700">
+                                <div class="grid grid-cols-3 gap-4 mb-6">
+                                    <div class="text-center p-4 bg-gray-50 dark:bg-gray-700/50 rounded-lg">
+                                        <p id="stat-total" class="text-2xl font-bold text-gray-900 dark:text-white">0</p>
+                                        <p class="text-xs text-gray-500 dark:text-gray-400 uppercase tracking-wider">Total</p>
+                                    </div>
+                                    <div class="text-center p-4 bg-green-50 dark:bg-green-900/30 rounded-lg">
+                                        <p id="stat-completed" class="text-2xl font-bold text-green-600 dark:text-green-400">0</p>
+                                        <p class="text-xs text-green-600 dark:text-green-400 uppercase tracking-wider">Done</p>
+                                    </div>
+                                    <div class="text-center p-4 bg-blue-50 dark:bg-blue-900/30 rounded-lg">
+                                        <p id="stat-pending" class="text-2xl font-bold text-blue-600 dark:text-blue-400">0</p>
+                                        <p class="text-xs text-blue-600 dark:text-blue-400 uppercase tracking-wider">Pending</p>
+                                    </div>
+                                </div>
+                                
+                                <!-- Linear Progress Bar -->
+                                <div class="space-y-2">
+                                    <div class="flex justify-between text-sm">
+                                        <span class="text-gray-600 dark:text-gray-400">Daily Goal</span>
+                                        <span id="progress-text" class="font-medium text-gray-900 dark:text-white">0/0 tasks</span>
+                                    </div>
+                                    <div class="w-full bg-gray-200 dark:bg-gray-700 rounded-full h-3 overflow-hidden">
+                                        <div id="progress-bar" class="bg-primary-500 h-3 rounded-full transition-all duration-500" style="width: 0%"></div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Today's Task List -->
+                        <div class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 overflow-hidden">
+                            <div class="px-6 py-4 border-b border-gray-200 dark:border-gray-700 bg-gray-50/50 dark:bg-gray-800/50">
+                                <h3 class="font-semibold text-gray-900 dark:text-white flex items-center gap-2">
+                                    <i data-lucide="clock" class="w-5 h-5 text-primary-500"></i>
+                                    Schedule
+                                </h3>
+                            </div>
+                            <div id="today-tasks" class="divide-y divide-gray-200 dark:divide-gray-700">
+                                <!-- Tasks injected here -->
+                                <div class="p-8 text-center text-gray-500 dark:text-gray-400">
+                                    No tasks scheduled for today. Add your first routine!
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- ROUTINE MANAGEMENT VIEW -->
+                    <div id="view-routine" class="hidden space-y-6">
+                        <div class="flex items-center justify-between">
+                            <div>
+                                <h2 class="text-2xl font-bold text-gray-900 dark:text-white">My Routine</h2>
+                                <p class="text-gray-500 dark:text-gray-400 mt-1">Manage your daily schedule templates</p>
+                            </div>
+                            <button onclick="app.openTaskModal()" class="bg-primary-600 hover:bg-primary-700 text-white px-4 py-2 rounded-lg flex items-center gap-2 transition-all">
+                                <i data-lucide="plus" class="w-5 h-5"></i>
+                                New Task
+                            </button>
+                        </div>
+
+                        <!-- Category Filters -->
+                        <div id="category-filters" class="flex flex-wrap gap-2">
+                            <button class="px-4 py-2 rounded-full bg-primary-100 dark:bg-primary-900/50 text-primary-700 dark:text-primary-300 text-sm font-medium border border-primary-200 dark:border-primary-800">All</button>
+                        </div>
+
+                        <!-- Routine List -->
+                        <div id="routine-list" class="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-200 dark:border-gray-700 divide-y divide-gray-200 dark:divide-gray-700">
+                            <!-- Routine items injected here -->
+                        </div>
+                    </div>
+
+                    <!-- ANALYTICS VIEW -->
+                    <div id="view-analytics" class="hidden space-y-6">
+                        <div>
+                            <h2 class="text-2xl font-bold text-gray-900 dark:text-white">Analytics</h2>
+                            <p class="text-gray-500 dark:text-gray-400 mt-1">Track your consistency and progress</p>
+                        </div>
+
+                        <!-- Period Selector -->
+                        <div class="flex gap-2 bg-white dark:bg-gray-800 p-1 rounded-lg border border-gray-200 dark:border-gray-700 w-fit">
+                            <button onclick="app.setChartPeriod('week')" id="period-week" class="px-4 py-2 rounded-md text-sm font-medium bg-primary-100 dark:bg-primary-900/50 text-primary-700 dark:text-primary-300 transition-all">Week</button>
+                            <button onclick="app.setChartPeriod('month')" id="period-month" class="px-4 py-2 rounded-md text-sm font-medium text-gray-600 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-700 transition-all">Month</button>
+                            <button onclick="app.setChartPeriod('year')" id="period-year" class="px-4 py-2 rounded-md text-sm font-medium text-gray-600 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-700 transition-all">Year</button>
+                        </div>
+
+                        <!-- Chart Container -->
+                        <div class="bg-white dark:bg-gray-800 rounded-xl p-6 shadow-sm border border-gray-200 dark:border-gray-700">
+                            <canvas id="analytics-chart" class="w-full h-80"></canvas>
+                        </div>
+
+                        <!-- Stats Grid -->
+                        <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
+                            <div class="bg-white dark:bg-gray-800 p-4 rounded-xl border border-gray-200 dark:border-gray-700">
+                                <p class="text-sm text-gray-500 dark:text-gray-400">Average Completion</p>
+                                <p id="avg-completion" class="text-2xl font-bold text-gray-900 dark:text-white mt-1">0%</p>
+                            </div>
+                            <div class="bg-white dark:bg-gray-800 p-4 rounded-xl border border-gray-200 dark:border-gray-700">
+                                <p class="text-sm text-gray-500 dark:text-gray-400">Best Day</p>
+                                <p id="best-day" class="text-2xl font-bold text-green-600 dark:text-green-400 mt-1">-</p>
+                            </div>
+                            <div class="bg-white dark:bg-gray-800 p-4 rounded-xl border border-gray-200 dark:border-gray-700">
+                                <p class="text-sm text-gray-500 dark:text-gray-400">Total Tasks Done</p>
+                                <p id="total-done" class="text-2xl font-bold text-primary-600 dark:text-primary-400 mt-1">0</p>
+                            </div>
+                            <div class="bg-white dark:bg-gray-800 p-4 rounded-xl border border-gray-200 dark:border-gray-700">
+                                <p class="text-sm text-gray-500 dark:text-gray-400">Current Streak</p>
+                                <p id="analytics-streak" class="text-2xl font-bold text-orange-600 dark:text-orange-400 mt-1">0</p>
+                            </div>
+                        </div>
+                    </div>
+
+                </main>
+            </div>
+        </div>
+    </div>
+
+    <!-- Task Modal (Add/Edit) -->
+    <div id="task-modal" class="hidden fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+        <div class="bg-white dark:bg-gray-800 rounded-2xl shadow-2xl max-w-md w-full transform transition-all scale-100">
+            <div class="p-6 border-b border-gray-200 dark:border-gray-700 flex justify-between items-center">
+                <h3 id="modal-title" class="text-xl font-bold text-gray-900 dark:text-white">Add New Task</h3>
+                <button onclick="app.closeTaskModal()" class="text-gray-400 hover:text-gray-600 dark:hover:text-gray-300">
+                    <i data-lucide="x" class="w-6 h-6"></i>
+                </button>
+            </div>
+            <form id="task-form" class="p-6 space-y-4">
+                <input type="hidden" id="task-id">
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Task Name</label>
+                    <input type="text" id="task-title" required class="w-full px-4 py-2 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:ring-2 focus:ring-primary-500 focus:border-transparent" placeholder="e.g., Morning Study">
+                </div>
+                <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Time</label>
+                        <input type="time" id="task-time" required class="w-full px-4 py-2 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:ring-2 focus:ring-primary-500 focus:border-transparent">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Category</label>
+                        <select id="task-category" class="w-full px-4 py-2 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:ring-2 focus:ring-primary-500 focus:border-transparent">
+                            <option value="Study">Study</option>
+                            <option value="Work">Work</option>
+                            <option value="Exercise">Exercise</option>
+                            <option value="Personal">Personal</option>
+                            <option value="Other">Other</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="flex gap-3 pt-4">
+                    <button type="button" onclick="app.closeTaskModal()" class="flex-1 px-4 py-2 border border-gray-300 dark:border-gray-600 text-gray-700 dark:text-gray-300 rounded-lg hover:bg-gray-50 dark:hover:bg-gray-700 transition-all">Cancel</button>
+                    <button type="submit" class="flex-1 px-4 py-2 bg-primary-600 hover:bg-primary-700 text-white rounded-lg transition-all">Save Task</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Loading Overlay -->
+    <div id="loading-overlay" class="hidden fixed inset-0 bg-white/80 dark:bg-gray-900/80 backdrop-blur-sm z-[60] flex items-center justify-center">
+        <div class="animate-spin rounded-full h-12 w-12 border-b-2 border-primary-600"></div>
+    </div>
+
+</body>
+</html>
