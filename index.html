@@ -1,0 +1,997 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Daily Routine Tracker Pro</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-firestore-compat.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+        body { font-family: 'Inter', sans-serif; }
+        .glass-effect {
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+        }
+        .dark .glass-effect {
+            background: rgba(30, 41, 59, 0.95);
+        }
+        .checkbox-wrapper input:checked + div {
+            background-color: #10B981;
+            border-color: #10B981;
+        }
+        .checkbox-wrapper input:checked + div svg {
+            display: block;
+        }
+        .progress-ring circle {
+            transition: stroke-dashoffset 0.35s;
+            transform: rotate(-90deg);
+            transform-origin: 50% 50%;
+        }
+        .task-card {
+            transition: all 0.3s ease;
+        }
+        .task-card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.1);
+        }
+        .category-study { border-left: 4px solid #3B82F6; }
+        .category-homework { border-left: 4px solid #F59E0B; }
+        .category-college { border-left: 4px solid #8B5CF6; }
+        .category-webdev { border-left: 4px solid #10B981; }
+        .category-aiml { border-left: 4px solid #EC4899; }
+        .category-custom { border-left: 4px solid #6B7280; }
+        .priority-high { background-color: #FEE2E2; color: #DC2626; }
+        .priority-medium { background-color: #FEF3C7; color: #D97706; }
+        .priority-low { background-color: #DBEAFE; color: #2563EB; }
+        
+        @keyframes slideIn {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .animate-slide-in {
+            animation: slideIn 0.4s ease-out forwards;
+        }
+        
+        .loading-spinner {
+            border: 3px solid #f3f3f3;
+            border-top: 3px solid #3B82F6;
+            border-radius: 50%;
+            width: 24px;
+            height: 24px;
+            animation: spin 1s linear infinite;
+        }
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body class="bg-gray-50 text-gray-800 dark:bg-gray-900 dark:text-gray-100 transition-colors duration-300">
+
+    <!-- Auth Screen -->
+    <div id="authScreen" class="fixed inset-0 z-50 flex items-center justify-center bg-gradient-to-br from-blue-500 to-purple-600 p-4">
+        <div class="w-full max-w-md bg-white rounded-2xl shadow-2xl overflow-hidden animate-slide-in">
+            <div class="p-8">
+                <div class="text-center mb-8">
+                    <div class="w-16 h-16 bg-blue-100 rounded-full flex items-center justify-center mx-auto mb-4">
+                        <i data-lucide="calendar-check" class="w-8 h-8 text-blue-600"></i>
+                    </div>
+                    <h1 class="text-2xl font-bold text-gray-900">Daily Routine Tracker</h1>
+                    <p class="text-gray-500 mt-2">Organize your day, track your progress</p>
+                </div>
+
+                <!-- Login Form -->
+                <form id="loginForm" class="space-y-4">
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">Email</label>
+                        <input type="email" id="loginEmail" required class="w-full px-4 py-3 rounded-lg border border-gray-300 focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none transition" placeholder="your@email.com">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">Password</label>
+                        <input type="password" id="loginPassword" required class="w-full px-4 py-3 rounded-lg border border-gray-300 focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none transition" placeholder="••••••••">
+                    </div>
+                    <button type="submit" class="w-full bg-blue-600 text-white py-3 rounded-lg font-semibold hover:bg-blue-700 transition flex items-center justify-center gap-2">
+                        <span id="loginText">Sign In</span>
+                        <div id="loginSpinner" class="loading-spinner hidden"></div>
+                    </button>
+                </form>
+
+                <!-- Register Form (Hidden by default) -->
+                <form id="registerForm" class="space-y-4 hidden">
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">Full Name</label>
+                        <input type="text" id="regName" required class="w-full px-4 py-3 rounded-lg border border-gray-300 focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none transition" placeholder="John Doe">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">Email</label>
+                        <input type="email" id="regEmail" required class="w-full px-4 py-3 rounded-lg border border-gray-300 focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none transition" placeholder="your@email.com">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">Password</label>
+                        <input type="password" id="regPassword" required minlength="6" class="w-full px-4 py-3 rounded-lg border border-gray-300 focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none transition" placeholder="Min 6 characters">
+                    </div>
+                    <button type="submit" class="w-full bg-green-600 text-white py-3 rounded-lg font-semibold hover:bg-green-700 transition flex items-center justify-center gap-2">
+                        <span id="regText">Create Account</span>
+                        <div id="regSpinner" class="loading-spinner hidden"></div>
+                    </button>
+                </form>
+
+                <div class="mt-6 text-center">
+                    <p class="text-sm text-gray-600">
+                        <span id="toggleText">Don't have an account?</span>
+                        <button onclick="toggleAuthMode()" class="text-blue-600 font-semibold hover:underline ml-1" id="toggleBtn">Sign Up</button>
+                    </p>
+                </div>
+
+                <div id="authError" class="mt-4 p-3 bg-red-100 text-red-700 rounded-lg text-sm hidden"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Main App (Hidden until authenticated) -->
+    <div id="mainApp" class="hidden min-h-screen flex flex-col md:flex-row">
+        <!-- Sidebar -->
+        <aside class="w-full md:w-64 bg-white dark:bg-gray-800 border-r border-gray-200 dark:border-gray-700 flex-shrink-0">
+            <div class="p-6 border-b border-gray-200 dark:border-gray-700">
+                <div class="flex items-center gap-3">
+                    <div class="w-10 h-10 bg-blue-100 rounded-full flex items-center justify-center">
+                        <i data-lucide="calendar-check" class="w-5 h-5 text-blue-600"></i>
+                    </div>
+                    <div>
+                        <h2 class="font-bold text-lg dark:text-white">Routine Pro</h2>
+                        <p class="text-xs text-gray-500 dark:text-gray-400" id="userName">Loading...</p>
+                    </div>
+                </div>
+            </div>
+
+            <nav class="p-4 space-y-2">
+                <button onclick="showSection('dashboard')" id="navDashboard" class="w-full flex items-center gap-3 px-4 py-3 rounded-lg bg-blue-50 text-blue-600 dark:bg-blue-900/30 dark:text-blue-400 font-medium transition">
+                    <i data-lucide="layout-dashboard" class="w-5 h-5"></i>
+                    <span>Today's Tasks</span>
+                </button>
+                <button onclick="showSection('timetable')" id="navTimetable" class="w-full flex items-center gap-3 px-4 py-3 rounded-lg text-gray-600 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-700/50 transition">
+                    <i data-lucide="calendar-days" class="w-5 h-5"></i>
+                    <span>Timetable</span>
+                </button>
+                <button onclick="showSection('analytics')" id="navAnalytics" class="w-full flex items-center gap-3 px-4 py-3 rounded-lg text-gray-600 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-700/50 transition">
+                    <i data-lucide="bar-chart-3" class="w-5 h-5"></i>
+                    <span>Analytics</span>
+                </button>
+            </nav>
+
+            <div class="mt-auto p-4 border-t border-gray-200 dark:border-gray-700">
+                <div class="flex items-center justify-between mb-4">
+                    <span class="text-sm text-gray-500 dark:text-gray-400">Dark Mode</span>
+                    <button onclick="toggleDarkMode()" class="relative inline-flex h-6 w-11 items-center rounded-full bg-gray-200 dark:bg-gray-600 transition">
+                        <span id="darkModeToggle" class="inline-block h-4 w-4 transform rounded-full bg-white transition translate-x-1 dark:translate-x-6"></span>
+                    </button>
+                </div>
+                <button onclick="logout()" class="w-full flex items-center gap-3 px-4 py-3 rounded-lg text-red-600 hover:bg-red-50 dark:hover:bg-red-900/20 transition">
+                    <i data-lucide="log-out" class="w-5 h-5"></i>
+                    <span>Logout</span>
+                </button>
+            </div>
+        </aside>
+
+        <!-- Main Content -->
+        <main class="flex-1 overflow-y-auto bg-gray-50 dark:bg-gray-900">
+            
+            <!-- Header -->
+            <header class="bg-white dark:bg-gray-800 border-b border-gray-200 dark:border-gray-700 px-6 py-4 sticky top-0 z-10">
+                <div class="flex items-center justify-between">
+                    <div>
+                        <h1 class="text-2xl font-bold text-gray-900 dark:text-white" id="pageTitle">Today's Routine</h1>
+                        <p class="text-sm text-gray-500 dark:text-gray-400 mt-1" id="currentDate"></p>
+                    </div>
+                    <div class="flex items-center gap-4">
+                        <div class="hidden md:flex items-center gap-2 bg-blue-50 dark:bg-blue-900/20 px-4 py-2 rounded-full">
+                            <i data-lucide="trophy" class="w-4 h-4 text-blue-600 dark:text-blue-400"></i>
+                            <span class="text-sm font-medium text-blue-600 dark:text-blue-400" id="streakDisplay">0 day streak</span>
+                        </div>
+                        <div class="w-10 h-10 bg-gray-200 dark:bg-gray-700 rounded-full flex items-center justify-center">
+                            <i data-lucide="user" class="w-5 h-5 text-gray-600 dark:text-gray-400"></i>
+                        </div>
+                    </div>
+                </div>
+            </header>
+
+            <!-- Dashboard Section -->
+            <div id="dashboardSection" class="p-6 space-y-6">
+                <!-- Progress Card -->
+                <div class="bg-white dark:bg-gray-800 rounded-2xl p-6 shadow-sm border border-gray-100 dark:border-gray-700">
+                    <div class="flex items-center justify-between mb-4">
+                        <h3 class="text-lg font-semibold text-gray-900 dark:text-white">Daily Progress</h3>
+                        <span class="text-2xl font-bold text-blue-600" id="progressPercent">0%</span>
+                    </div>
+                    <div class="w-full bg-gray-200 dark:bg-gray-700 rounded-full h-3 mb-4">
+                        <div id="progressBar" class="bg-blue-600 h-3 rounded-full transition-all duration-500" style="width: 0%"></div>
+                    </div>
+                    <div class="flex justify-between text-sm text-gray-500 dark:text-gray-400">
+                        <span id="completedCount">0 completed</span>
+                        <span id="totalCount">0 total</span>
+                    </div>
+                </div>
+
+                <!-- Today's Tasks -->
+                <div class="space-y-4">
+                    <div class="flex items-center justify-between">
+                        <h3 class="text-lg font-semibold text-gray-900 dark:text-white">Today's Schedule</h3>
+                        <button onclick="generateTodayTasks()" class="text-sm text-blue-600 hover:text-blue-700 font-medium flex items-center gap-1">
+                            <i data-lucide="refresh-cw" class="w-4 h-4"></i>
+                            Refresh
+                        </button>
+                    </div>
+                    
+                    <div id="todayTasksList" class="space-y-3">
+                        <div class="text-center py-12 text-gray-500 dark:text-gray-400">
+                            <div class="animate-pulse space-y-4">
+                                <div class="h-4 bg-gray-200 dark:bg-gray-700 rounded w-3/4 mx-auto"></div>
+                                <div class="h-4 bg-gray-200 dark:bg-gray-700 rounded w-1/2 mx-auto"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Quick Stats -->
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    <div class="bg-gradient-to-br from-blue-500 to-blue-600 rounded-2xl p-6 text-white">
+                        <div class="flex items-center justify-between">
+                            <div>
+                                <p class="text-blue-100 text-sm">This Week</p>
+                                <p class="text-3xl font-bold mt-1" id="weekAvg">0%</p>
+                            </div>
+                            <i data-lucide="trending-up" class="w-8 h-8 text-blue-200"></i>
+                        </div>
+                    </div>
+                    <div class="bg-gradient-to-br from-purple-500 to-purple-600 rounded-2xl p-6 text-white">
+                        <div class="flex items-center justify-between">
+                            <div>
+                                <p class="text-purple-100 text-sm">Best Day</p>
+                                <p class="text-3xl font-bold mt-1" id="bestDay">0%</p>
+                            </div>
+                            <i data-lucide="star" class="w-8 h-8 text-purple-200"></i>
+                        </div>
+                    </div>
+                    <div class="bg-gradient-to-br from-green-500 to-green-600 rounded-2xl p-6 text-white">
+                        <div class="flex items-center justify-between">
+                            <div>
+                                <p class="text-green-100 text-sm">Tasks Done</p>
+                                <p class="text-3xl font-bold mt-1" id="totalDone">0</p>
+                            </div>
+                            <i data-lucide="check-circle" class="w-8 h-8 text-green-200"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Timetable Section -->
+            <div id="timetableSection" class="hidden p-6 space-y-6">
+                <div class="bg-white dark:bg-gray-800 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-700 overflow-hidden">
+                    <div class="p-6 border-b border-gray-200 dark:border-gray-700">
+                        <h3 class="text-lg font-semibold text-gray-900 dark:text-white mb-4">Add New Task</h3>
+                        <form id="addTaskForm" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Task Name</label>
+                                <input type="text" id="taskName" required class="w-full px-4 py-2 rounded-lg border border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white focus:ring-2 focus:ring-blue-500 outline-none" placeholder="e.g., Morning Jog">
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Category</label>
+                                <select id="taskCategory" class="w-full px-4 py-2 rounded-lg border border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white focus:ring-2 focus:ring-blue-500 outline-none">
+                                    <option value="study">Study</option>
+                                    <option value="homework">Homework</option>
+                                    <option value="college">College Work</option>
+                                    <option value="webdev">Web Development</option>
+                                    <option value="aiml">AI/ML</option>
+                                    <option value="custom">Custom</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Time Slot</label>
+                                <input type="time" id="taskTime" required class="w-full px-4 py-2 rounded-lg border border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white focus:ring-2 focus:ring-blue-500 outline-none">
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Priority</label>
+                                <select id="taskPriority" class="w-full px-4 py-2 rounded-lg border border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white focus:ring-2 focus:ring-blue-500 outline-none">
+                                    <option value="high">High</option>
+                                    <option value="medium" selected>Medium</option>
+                                    <option value="low">Low</option>
+                                </select>
+                            </div>
+                            <div class="md:col-span-2 lg:col-span-4 flex justify-end">
+                                <button type="submit" class="bg-blue-600 text-white px-6 py-2 rounded-lg font-medium hover:bg-blue-700 transition flex items-center gap-2">
+                                    <i data-lucide="plus" class="w-4 h-4"></i>
+                                    Add Task
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+
+                    <div class="p-6">
+                        <h3 class="text-lg font-semibold text-gray-900 dark:text-white mb-4">Your Timetable</h3>
+                        <div id="timetableList" class="space-y-3">
+                            <div class="text-center py-8 text-gray-500 dark:text-gray-400">
+                                No tasks added yet. Create your first task above!
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Analytics Section -->
+            <div id="analyticsSection" class="hidden p-6 space-y-6">
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                    <!-- Weekly Chart -->
+                    <div class="bg-white dark:bg-gray-800 rounded-2xl p-6 shadow-sm border border-gray-100 dark:border-gray-700">
+                        <h3 class="text-lg font-semibold text-gray-900 dark:text-white mb-4">Weekly Progress</h3>
+                        <canvas id="weeklyChart" width="400" height="200"></canvas>
+                    </div>
+
+                    <!-- Category Distribution -->
+                    <div class="bg-white dark:bg-gray-800 rounded-2xl p-6 shadow-sm border border-gray-100 dark:border-gray-700">
+                        <h3 class="text-lg font-semibold text-gray-900 dark:text-white mb-4">Task Categories</h3>
+                        <canvas id="categoryChart" width="400" height="200"></canvas>
+                    </div>
+                </div>
+
+                <!-- Monthly Trend -->
+                <div class="bg-white dark:bg-gray-800 rounded-2xl p-6 shadow-sm border border-gray-100 dark:border-gray-700">
+                    <h3 class="text-lg font-semibold text-gray-900 dark:text-white mb-4">30-Day Completion Trend</h3>
+                    <canvas id="monthlyChart" width="800" height="250"></canvas>
+                </div>
+
+                <!-- History Table -->
+                <div class="bg-white dark:bg-gray-800 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-700 overflow-hidden">
+                    <div class="p-6 border-b border-gray-200 dark:border-gray-700">
+                        <h3 class="text-lg font-semibold text-gray-900 dark:text-white">Recent History</h3>
+                    </div>
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left">
+                            <thead class="bg-gray-50 dark:bg-gray-700">
+                                <tr>
+                                    <th class="px-6 py-3 text-sm font-medium text-gray-500 dark:text-gray-400">Date</th>
+                                    <th class="px-6 py-3 text-sm font-medium text-gray-500 dark:text-gray-400">Completed</th>
+                                    <th class="px-6 py-3 text-sm font-medium text-gray-500 dark:text-gray-400">Total</th>
+                                    <th class="px-6 py-3 text-sm font-medium text-gray-500 dark:text-gray-400">Percentage</th>
+                                    <th class="px-6 py-3 text-sm font-medium text-gray-500 dark:text-gray-400">Status</th>
+                                </tr>
+                            </thead>
+                            <tbody id="historyTable" class="divide-y divide-gray-200 dark:divide-gray-700">
+                                <tr>
+                                    <td colspan="5" class="px-6 py-8 text-center text-gray-500 dark:text-gray-400">No history available</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+        </main>
+    </div>
+
+    <!-- Toast Notification -->
+    <div id="toast" class="fixed bottom-4 right-4 bg-gray-900 text-white px-6 py-3 rounded-lg shadow-lg transform translate-y-20 opacity-0 transition-all duration-300 z-50 flex items-center gap-2">
+        <i data-lucide="check-circle" class="w-5 h-5 text-green-400"></i>
+        <span id="toastMessage">Success!</span>
+    </div>
+
+    <script>
+        // Your Firebase Configuration
+        const firebaseConfig = {
+            apiKey: "AIzaSyCuLqKTlhf929HBNakhCZdT_f_dacMGNmw",
+            authDomain: "dailyrutine.firebaseapp.com",
+            databaseURL: "https://dailyrutine-default-rtdb.firebaseio.com",
+            projectId: "dailyrutine",
+            storageBucket: "dailyrutine.firebasestorage.app",
+            messagingSenderId: "142079617235",
+            appId: "1:142079617235:web:3f285725e62468742f8c26",
+            measurementId: "G-GY87B1XLPP"
+        };
+
+        // Initialize Firebase
+        let auth, db;
+        let currentUser = null;
+        let currentTasks = [];
+        let todayProgress = {};
+        let charts = {};
+
+        // Initialize Firebase App
+        firebase.initializeApp(firebaseConfig);
+        auth = firebase.auth();
+        db = firebase.firestore();
+
+        // Initialize
+        document.addEventListener('DOMContentLoaded', () => {
+            lucide.createIcons();
+            updateDate();
+            checkAuth();
+            initDarkMode();
+        });
+
+        function updateDate() {
+            const options = { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' };
+            document.getElementById('currentDate').textContent = new Date().toLocaleDateString('en-US', options);
+        }
+
+        function checkAuth() {
+            auth.onAuthStateChanged(user => {
+                if (user) {
+                    currentUser = user;
+                    document.getElementById('authScreen').classList.add('hidden');
+                    document.getElementById('mainApp').classList.remove('hidden');
+                    document.getElementById('userName').textContent = user.displayName || user.email;
+                    loadUserData();
+                } else {
+                    document.getElementById('authScreen').classList.remove('hidden');
+                    document.getElementById('mainApp').classList.add('hidden');
+                }
+            });
+        }
+
+        // Auth Functions
+        let isLoginMode = true;
+        function toggleAuthMode() {
+            isLoginMode = !isLoginMode;
+            document.getElementById('loginForm').classList.toggle('hidden');
+            document.getElementById('registerForm').classList.toggle('hidden');
+            document.getElementById('toggleText').textContent = isLoginMode ? "Don't have an account?" : "Already have an account?";
+            document.getElementById('toggleBtn').textContent = isLoginMode ? "Sign Up" : "Sign In";
+        }
+
+        document.getElementById('loginForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const email = document.getElementById('loginEmail').value;
+            const password = document.getElementById('loginPassword').value;
+            
+            document.getElementById('loginText').classList.add('hidden');
+            document.getElementById('loginSpinner').classList.remove('hidden');
+            
+            try {
+                await auth.signInWithEmailAndPassword(email, password);
+                showToast('Welcome back!');
+            } catch (error) {
+                showAuthError(error.message);
+            } finally {
+                document.getElementById('loginText').classList.remove('hidden');
+                document.getElementById('loginSpinner').classList.add('hidden');
+            }
+        });
+
+        document.getElementById('registerForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const name = document.getElementById('regName').value;
+            const email = document.getElementById('regEmail').value;
+            const password = document.getElementById('regPassword').value;
+            
+            document.getElementById('regText').classList.add('hidden');
+            document.getElementById('regSpinner').classList.remove('hidden');
+            
+            try {
+                const userCredential = await auth.createUserWithEmailAndPassword(email, password);
+                await userCredential.user.updateProfile({ displayName: name });
+                
+                // Initialize user data
+                await db.collection('users').doc(userCredential.user.uid).set({
+                    createdAt: new Date().toISOString(),
+                    streak: 0,
+                    totalCompleted: 0
+                });
+                
+                showToast('Account created successfully!');
+            } catch (error) {
+                showAuthError(error.message);
+            } finally {
+                document.getElementById('regText').classList.remove('hidden');
+                document.getElementById('regSpinner').classList.add('hidden');
+            }
+        });
+
+        function showAuthError(message) {
+            const errorDiv = document.getElementById('authError');
+            errorDiv.textContent = message;
+            errorDiv.classList.remove('hidden');
+            setTimeout(() => errorDiv.classList.add('hidden'), 5000);
+        }
+
+        function logout() {
+            auth.signOut();
+            showToast('Logged out successfully');
+        }
+
+        // Navigation
+        function showSection(section) {
+            // Hide all sections
+            document.getElementById('dashboardSection').classList.add('hidden');
+            document.getElementById('timetableSection').classList.add('hidden');
+            document.getElementById('analyticsSection').classList.add('hidden');
+            
+            // Update nav styling
+            document.getElementById('navDashboard').classList.remove('bg-blue-50', 'text-blue-600', 'dark:bg-blue-900/30', 'dark:text-blue-400');
+            document.getElementById('navDashboard').classList.add('text-gray-600', 'dark:text-gray-400');
+            document.getElementById('navTimetable').classList.remove('bg-blue-50', 'text-blue-600', 'dark:bg-blue-900/30', 'dark:text-blue-400');
+            document.getElementById('navTimetable').classList.add('text-gray-600', 'dark:text-gray-400');
+            document.getElementById('navAnalytics').classList.remove('bg-blue-50', 'text-blue-600', 'dark:bg-blue-900/30', 'dark:text-blue-400');
+            document.getElementById('navAnalytics').classList.add('text-gray-600', 'dark:text-gray-400');
+            
+            // Show selected section
+            document.getElementById(section + 'Section').classList.remove('hidden');
+            
+            // Highlight active nav
+            const activeNav = document.getElementById('nav' + section.charAt(0).toUpperCase() + section.slice(1));
+            activeNav.classList.remove('text-gray-600', 'dark:text-gray-400');
+            activeNav.classList.add('bg-blue-50', 'text-blue-600', 'dark:bg-blue-900/30', 'dark:text-blue-400');
+            
+            // Update title
+            const titles = {
+                dashboard: "Today's Routine",
+                timetable: "Manage Timetable",
+                analytics: "Progress Analytics"
+            };
+            document.getElementById('pageTitle').textContent = titles[section];
+            
+            if (section === 'analytics') {
+                loadAnalytics();
+            }
+            
+            lucide.createIcons();
+        }
+
+        // Data Management
+        async function loadUserData() {
+            await loadTimetable();
+            await loadTodayProgress();
+            await loadStats();
+        }
+
+        async function loadTimetable() {
+            const snapshot = await db.collection(`users/${currentUser.uid}/tasks`).orderBy('time').get();
+            currentTasks = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+            renderTimetable();
+            generateTodayTasks();
+        }
+
+        function renderTimetable() {
+            const container = document.getElementById('timetableList');
+            if (currentTasks.length === 0) {
+                container.innerHTML = '<div class="text-center py-8 text-gray-500 dark:text-gray-400">No tasks added yet. Create your first task above!</div>';
+                return;
+            }
+            
+            container.innerHTML = currentTasks.map(task => `
+                <div class="flex items-center justify-between p-4 bg-gray-50 dark:bg-gray-700/50 rounded-lg category-${task.category}">
+                    <div class="flex items-center gap-4">
+                        <div class="w-12 h-12 bg-white dark:bg-gray-600 rounded-lg flex items-center justify-center shadow-sm">
+                            <span class="text-sm font-bold text-gray-700 dark:text-gray-300">${task.time}</span>
+                        </div>
+                        <div>
+                            <h4 class="font-semibold text-gray-900 dark:text-white">${task.name}</h4>
+                            <div class="flex items-center gap-2 mt-1">
+                                <span class="text-xs px-2 py-1 rounded-full priority-${task.priority} font-medium capitalize">${task.priority}</span>
+                                <span class="text-xs text-gray-500 dark:text-gray-400 capitalize">${task.category}</span>
+                            </div>
+                        </div>
+                    </div>
+                    <button onclick="deleteTask('${task.id}')" class="p-2 text-red-500 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-lg transition">
+                        <i data-lucide="trash-2" class="w-5 h-5"></i>
+                    </button>
+                </div>
+            `).join('');
+            
+            lucide.createIcons();
+        }
+
+        document.getElementById('addTaskForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const taskData = {
+                name: document.getElementById('taskName').value,
+                category: document.getElementById('taskCategory').value,
+                time: document.getElementById('taskTime').value,
+                priority: document.getElementById('taskPriority').value,
+                createdAt: new Date().toISOString()
+            };
+            
+            try {
+                await db.collection(`users/${currentUser.uid}/tasks`).add(taskData);
+                showToast('Task added successfully!');
+                document.getElementById('addTaskForm').reset();
+                await loadTimetable();
+            } catch (error) {
+                showToast('Error adding task: ' + error.message);
+            }
+        });
+
+        async function deleteTask(taskId) {
+            if (!confirm('Delete this task?')) return;
+            try {
+                await db.collection(`users/${currentUser.uid}/tasks`).doc(taskId).delete();
+                showToast('Task deleted');
+                await loadTimetable();
+            } catch (error) {
+                showToast('Error deleting task');
+            }
+        }
+
+        // Today's Tasks
+        function generateTodayTasks() {
+            const container = document.getElementById('todayTasksList');
+            const todayKey = getTodayKey();
+            
+            if (currentTasks.length === 0) {
+                container.innerHTML = '<div class="text-center py-8 text-gray-500 dark:text-gray-400">No tasks in your timetable. Add some tasks first!</div>';
+                updateProgress();
+                return;
+            }
+            
+            // Sort by time
+            const sortedTasks = [...currentTasks].sort((a, b) => a.time.localeCompare(b.time));
+            
+            container.innerHTML = sortedTasks.map((task, index) => {
+                const isCompleted = todayProgress[task.id] || false;
+                return `
+                    <div class="task-card bg-white dark:bg-gray-800 rounded-xl p-4 shadow-sm border border-gray-100 dark:border-gray-700 category-${task.category} animate-slide-in" style="animation-delay: ${index * 0.1}s">
+                        <div class="flex items-center gap-4">
+                            <label class="checkbox-wrapper cursor-pointer relative">
+                                <input type="checkbox" class="sr-only" ${isCompleted ? 'checked' : ''} onchange="toggleTask('${task.id}', this.checked)">
+                                <div class="w-6 h-6 border-2 border-gray-300 dark:border-gray-500 rounded-md flex items-center justify-center transition-colors">
+                                    <svg class="w-4 h-4 text-white hidden" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M5 13l4 4L19 7"></path></svg>
+                                </div>
+                            </label>
+                            <div class="flex-1 ${isCompleted ? 'opacity-50' : ''}">
+                                <div class="flex items-center gap-2">
+                                    <h4 class="font-semibold text-gray-900 dark:text-white ${isCompleted ? 'line-through' : ''}">${task.name}</h4>
+                                    <span class="text-xs px-2 py-0.5 rounded-full priority-${task.priority}">${task.priority}</span>
+                                </div>
+                                <div class="flex items-center gap-3 mt-1 text-sm text-gray-500 dark:text-gray-400">
+                                    <span class="flex items-center gap-1">
+                                        <i data-lucide="clock" class="w-3 h-3"></i>
+                                        ${task.time}
+                                    </span>
+                                    <span class="capitalize">${task.category}</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+            
+            lucide.createIcons();
+            updateProgress();
+        }
+
+        async function toggleTask(taskId, completed) {
+            todayProgress[taskId] = completed;
+            await saveTodayProgress();
+            generateTodayTasks();
+            updateProgress();
+            
+            // Check if all completed
+            const allCompleted = currentTasks.length > 0 && currentTasks.every(t => todayProgress[t.id]);
+            if (allCompleted && completed) {
+                showToast('🎉 All tasks completed for today!');
+                await updateStreak();
+            }
+        }
+
+        function getTodayKey() {
+            return new Date().toISOString().split('T')[0];
+        }
+
+        async function loadTodayProgress() {
+            const todayKey = getTodayKey();
+            try {
+                const doc = await db.collection(`users/${currentUser.uid}/dailyProgress`).doc(todayKey).get();
+                if (doc.exists) {
+                    todayProgress = doc.data().completed || {};
+                } else {
+                    todayProgress = {};
+                }
+                generateTodayTasks();
+            } catch (error) {
+                todayProgress = {};
+            }
+        }
+
+        async function saveTodayProgress() {
+            const todayKey = getTodayKey();
+            const completedCount = Object.values(todayProgress).filter(v => v).length;
+            const totalCount = currentTasks.length;
+            const percentage = totalCount > 0 ? Math.round((completedCount / totalCount) * 100) : 0;
+            
+            try {
+                await db.collection(`users/${currentUser.uid}/dailyProgress`).doc(todayKey).set({
+                    completed: todayProgress,
+                    date: todayKey,
+                    completedCount,
+                    totalCount,
+                    percentage,
+                    updatedAt: new Date().toISOString()
+                });
+            } catch (error) {
+                console.error('Error saving progress:', error);
+            }
+        }
+
+        function updateProgress() {
+            const total = currentTasks.length;
+            const completed = Object.values(todayProgress).filter(v => v).length;
+            const percentage = total > 0 ? Math.round((completed / total) * 100) : 0;
+            
+            document.getElementById('progressPercent').textContent = percentage + '%';
+            document.getElementById('progressBar').style.width = percentage + '%';
+            document.getElementById('completedCount').textContent = completed + ' completed';
+            document.getElementById('totalCount').textContent = total + ' total';
+            
+            // Change color based on progress
+            const bar = document.getElementById('progressBar');
+            if (percentage >= 80) bar.className = 'h-3 rounded-full transition-all duration-500 bg-green-500';
+            else if (percentage >= 50) bar.className = 'h-3 rounded-full transition-all duration-500 bg-yellow-500';
+            else bar.className = 'h-3 rounded-full transition-all duration-500 bg-blue-600';
+        }
+
+        async function updateStreak() {
+            try {
+                const userDoc = await db.collection('users').doc(currentUser.uid).get();
+                const userData = userDoc.data() || {};
+                const lastCompletionDate = userData.lastCompletionDate;
+                const today = getTodayKey();
+                
+                let streak = userData.streak || 0;
+                
+                if (lastCompletionDate) {
+                    const lastDate = new Date(lastCompletionDate);
+                    const todayDate = new Date(today);
+                    const diffTime = todayDate - lastDate;
+                    const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+                    
+                    if (diffDays === 1) streak++;
+                    else if (diffDays > 1) streak = 1;
+                } else {
+                    streak = 1;
+                }
+                
+                await db.collection('users').doc(currentUser.uid).update({
+                    streak: streak,
+                    lastCompletionDate: today,
+                    totalCompleted: (userData.totalCompleted || 0) + 1
+                });
+                
+                document.getElementById('streakDisplay').textContent = streak + ' day streak';
+            } catch (error) {
+                console.error('Error updating streak:', error);
+            }
+        }
+
+        async function loadStats() {
+            try {
+                // Load user stats
+                const userDoc = await db.collection('users').doc(currentUser.uid).get();
+                if (userDoc.exists) {
+                    const data = userDoc.data();
+                    document.getElementById('streakDisplay').textContent = (data.streak || 0) + ' day streak';
+                    document.getElementById('totalDone').textContent = data.totalCompleted || 0;
+                }
+                
+                // Calculate weekly average
+                const lastWeek = [];
+                for (let i = 6; i >= 0; i--) {
+                    const d = new Date();
+                    d.setDate(d.getDate() - i);
+                    const dateKey = d.toISOString().split('T')[0];
+                    try {
+                        const doc = await db.collection(`users/${currentUser.uid}/dailyProgress`).doc(dateKey).get();
+                        if (doc.exists) {
+                            lastWeek.push(doc.data().percentage || 0);
+                        } else {
+                            lastWeek.push(0);
+                        }
+                    } catch (e) {
+                        lastWeek.push(0);
+                    }
+                }
+                
+                const weekAvg = Math.round(lastWeek.reduce((a, b) => a + b, 0) / lastWeek.length);
+                document.getElementById('weekAvg').textContent = weekAvg + '%';
+                
+                const bestDay = Math.max(...lastWeek);
+                document.getElementById('bestDay').textContent = bestDay + '%';
+                
+            } catch (error) {
+                console.error('Error loading stats:', error);
+            }
+        }
+
+        // Analytics
+        async function loadAnalytics() {
+            try {
+                const snapshot = await db.collection(`users/${currentUser.uid}/dailyProgress`)
+                    .orderBy('date')
+                    .get();
+                
+                const history = snapshot.docs.map(doc => doc.data()).slice(-30);
+                
+                // Update history table
+                const tableBody = document.getElementById('historyTable');
+                if (history.length === 0) {
+                    tableBody.innerHTML = '<tr><td colspan="5" class="px-6 py-8 text-center text-gray-500 dark:text-gray-400">No history available</td></tr>';
+                } else {
+                    tableBody.innerHTML = history.reverse().map(day => {
+                        const date = new Date(day.date);
+                        const dateStr = date.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
+                        let statusColor = 'text-red-600 bg-red-50 dark:bg-red-900/20';
+                        let statusText = 'Needs Work';
+                        if (day.percentage >= 80) {
+                            statusColor = 'text-green-600 bg-green-50 dark:bg-green-900/20';
+                            statusText = 'Excellent';
+                        } else if (day.percentage >= 50) {
+                            statusColor = 'text-yellow-600 bg-yellow-50 dark:bg-yellow-900/20';
+                            statusText = 'Good';
+                        }
+                        
+                        return `
+                            <tr class="hover:bg-gray-50 dark:hover:bg-gray-700/50">
+                                <td class="px-6 py-4 text-sm text-gray-900 dark:text-gray-300">${dateStr}</td>
+                                <td class="px-6 py-4 text-sm text-gray-600 dark:text-gray-400">${day.completedCount}</td>
+                                <td class="px-6 py-4 text-sm text-gray-600 dark:text-gray-400">${day.totalCount}</td>
+                                <td class="px-6 py-4 text-sm font-medium text-gray-900 dark:text-gray-300">${day.percentage}%</td>
+                                <td class="px-6 py-4">
+                                    <span class="px-3 py-1 rounded-full text-xs font-medium ${statusColor}">${statusText}</span>
+                                </td>
+                            </tr>
+                        `;
+                    }).join('');
+                }
+                
+                // Weekly Chart
+                const last7Days = history.slice(-7);
+                const weekLabels = last7Days.map(d => new Date(d.date).toLocaleDateString('en-US', { weekday: 'short' }));
+                const weekData = last7Days.map(d => d.percentage);
+                
+                if (charts.weekly) charts.weekly.destroy();
+                charts.weekly = new Chart(document.getElementById('weeklyChart'), {
+                    type: 'bar',
+                    data: {
+                        labels: weekLabels.length ? weekLabels : ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'],
+                        datasets: [{
+                            label: 'Completion %',
+                            data: weekData.length ? weekData : [0, 0, 0, 0, 0, 0, 0],
+                            backgroundColor: 'rgba(59, 130, 246, 0.5)',
+                            borderColor: 'rgba(59, 130, 246, 1)',
+                            borderWidth: 1,
+                            borderRadius: 8
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        plugins: { legend: { display: false } },
+                        scales: {
+                            y: { beginAtZero: true, max: 100 }
+                        }
+                    }
+                });
+                
+                // Category Chart
+                const categories = {};
+                currentTasks.forEach(t => {
+                    categories[t.category] = (categories[t.category] || 0) + 1;
+                });
+                
+                if (charts.category) charts.category.destroy();
+                charts.category = new Chart(document.getElementById('categoryChart'), {
+                    type: 'doughnut',
+                    data: {
+                        labels: Object.keys(categories).map(c => c.charAt(0).toUpperCase() + c.slice(1)),
+                        datasets: [{
+                            data: Object.values(categories),
+                            backgroundColor: ['#3B82F6', '#F59E0B', '#8B5CF6', '#10B981', '#EC4899', '#6B7280'],
+                            borderWidth: 0
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        plugins: {
+                            legend: { position: 'right' }
+                        }
+                    }
+                });
+                
+                // Monthly Trend
+                const monthLabels = history.map(d => new Date(d.date).getDate());
+                const monthData = history.map(d => d.percentage);
+                
+                if (charts.monthly) charts.monthly.destroy();
+                charts.monthly = new Chart(document.getElementById('monthlyChart'), {
+                    type: 'line',
+                    data: {
+                        labels: monthLabels,
+                        datasets: [{
+                            label: 'Daily Completion %',
+                            data: monthData,
+                            borderColor: 'rgba(16, 185, 129, 1)',
+                            backgroundColor: 'rgba(16, 185, 129, 0.1)',
+                            fill: true,
+                            tension: 0.4,
+                            pointRadius: 4,
+                            pointBackgroundColor: 'rgba(16, 185, 129, 1)'
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        plugins: { legend: { display: false } },
+                        scales: {
+                            y: { beginAtZero: true, max: 100 }
+                        }
+                    }
+                });
+                
+            } catch (error) {
+                console.error('Error loading analytics:', error);
+            }
+        }
+
+        // UI Helpers
+        function showToast(message) {
+            const toast = document.getElementById('toast');
+            document.getElementById('toastMessage').textContent = message;
+            toast.classList.remove('translate-y-20', 'opacity-0');
+            setTimeout(() => {
+                toast.classList.add('translate-y-20', 'opacity-0');
+            }, 3000);
+        }
+
+        
+      
+
+                // ===== DARK MODE FIX =====
+            function toggleDarkMode() {
+                const html = document.documentElement;
+                const isDark = html.classList.toggle('dark');
+                
+                // Save preference
+                localStorage.setItem('darkMode', isDark);
+                
+                // Update toggle button UI
+                const toggle = document.getElementById('darkModeToggle');
+                if (toggle) {
+                    if (isDark) {
+                        toggle.classList.add('translate-x-6');
+                        toggle.classList.remove('translate-x-1');
+                    } else {
+                        toggle.classList.remove('translate-x-6');
+                        toggle.classList.add('translate-x-1');
+                    }
+                }
+                
+                // Refresh lucide icons (optional but good)
+                setTimeout(() => lucide.createIcons(), 10);
+            }
+
+        // Initialize dark mode properly
+        function initDarkMode() {
+            const savedMode = localStorage.getItem('darkMode');
+            const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+            
+            const shouldBeDark = savedMode === 'true' || (savedMode === null && prefersDark);
+            
+            if (shouldBeDark) {
+                document.documentElement.classList.add('dark');
+            }
+            
+            // Set toggle button position correctly
+            const toggle = document.getElementById('darkModeToggle');
+            if (toggle) {
+                if (shouldBeDark) {
+                    toggle.classList.add('translate-x-6');
+                    toggle.classList.remove('translate-x-1');
+                } else {
+                    toggle.classList.remove('translate-x-6');
+                    toggle.classList.add('translate-x-1');
+                }
+            }
+        }
+    </script>
+</body>
+</html>
